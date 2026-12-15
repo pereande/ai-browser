@@ -6,8 +6,11 @@ Uses accessibility API for DOM interaction.
 """
 
 import asyncio
+import hmac
 import json
 import logging
+import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -332,12 +335,19 @@ POST /evaluate           - Execute JavaScript {script: string}
             data = await request.json()
             element_id = data.get('elementId')
             value = data.get('value', '')
+            if not isinstance(element_id, str) or not re.fullmatch(r'el-[1-9]\d*', element_id):
+                return web.json_response({'error': 'Invalid elementId'}, status=400)
+            if not isinstance(value, str):
+                return web.json_response({'error': 'value must be a string'}, status=400)
 
+            element_id_js = json.dumps(element_id)
+            value_js = json.dumps(value)
             script = f'''
             (function() {{
-                const element = document.querySelector('[{element_id}'], #{element_id}');
+                const element = Array.from(document.querySelectorAll('[data-ai-id]'))
+                    .find((candidate) => candidate.getAttribute('data-ai-id') === {element_id_js});
                 if (element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA')) {{
-                    element.value = `{value.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\n/g, "\\n")}`;
+                    element.value = {value_js};
                     element.dispatchEvent(new Event('input', {{ bubbles: true }}));
                     element.dispatchEvent(new Event('change', {{ bubbles: true }}));
                     return {{ success: true }};
@@ -347,7 +357,7 @@ POST /evaluate           - Execute JavaScript {script: string}
             '''
 
             self.browser.page.runJavaScript(script, lambda result: None)
-            return web.json_response({'status': 'fill_requested', 'elementId': element_id, 'value': value})
+            return web.json_response({'status': 'fill_requested', 'elementId': element_id})
         except Exception as e:
             return web.json_response({'error': str(e)}, status=500)
 
