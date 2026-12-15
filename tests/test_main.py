@@ -4,6 +4,10 @@
 import pytest
 import asyncio
 from unittest.mock import MagicMock, patch
+from aiohttp.test_utils import TestClient, TestServer
+
+
+API_TOKEN = "t" * 32
 
 # Note: These tests mock Qt components since they require a display
 
@@ -32,7 +36,7 @@ class TestAIAutomationServer:
             # Create mock browser window
             with patch('main.BrowserWindow'):
                 browser = MagicMock()
-                server = AIAutomationServer(browser)
+                server = AIAutomationServer(browser, token=API_TOKEN)
 
                 # Check routes are set up
                 routes = [r for r in server.app.router.routes()]
@@ -43,6 +47,44 @@ class TestAIAutomationServer:
                 assert any('/click' in str(r) for r in route_paths)
 
         asyncio.run(run_test())
+
+    def test_api_rejects_missing_or_invalid_bearer_token(self):
+        from main import AIAutomationServer
+
+        async def run_test():
+            server = AIAutomationServer(MagicMock(), token=API_TOKEN)
+            async with TestClient(TestServer(server.app)) as client:
+                missing = await client.post('/evaluate', json={'script': '1 + 1'})
+                invalid = await client.get('/', headers={'Authorization': 'Bearer wrong'})
+
+                assert missing.status == 401
+                assert invalid.status == 401
+
+        asyncio.run(run_test())
+
+    def test_api_accepts_valid_bearer_token(self):
+        from main import AIAutomationServer
+
+        async def run_test():
+            server = AIAutomationServer(MagicMock(), token=API_TOKEN)
+            async with TestClient(TestServer(server.app)) as client:
+                response = await client.get(
+                    '/',
+                    headers={'Authorization': f'Bearer {API_TOKEN}'},
+                )
+
+                assert response.status == 200
+
+        asyncio.run(run_test())
+
+    def test_api_requires_strong_token_and_binds_to_loopback(self):
+        from main import AIAutomationServer
+
+        with pytest.raises(ValueError, match='32 characters'):
+            AIAutomationServer(MagicMock(), token='short')
+
+        server = AIAutomationServer(MagicMock(), token=API_TOKEN)
+        assert server.host == '127.0.0.1'
 
 
 class TestSnapshotExtraction:
