@@ -7,9 +7,10 @@ Provides Python execution within the browser context via Pyodide.
 import asyncio
 import json
 import logging
-import subprocess
 import tempfile
 import os
+import re
+import time
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 
@@ -26,7 +27,7 @@ class PythonResult:
 
 
 class PythonExecutor:
-    """Executes Python code with multiple strategies"""
+    """Executes trusted Python code with the current user's OS permissions."""
 
     def __init__(self, use_pyodide: bool = True):
         self.use_pyodide = use_pyodide
@@ -34,13 +35,14 @@ class PythonExecutor:
 
     async def execute(self, code: str, timeout: float = 10.0) -> PythonResult:
         """Execute Python code and return result"""
-        import time
-        start = time.time()
+        start = time.perf_counter()
 
         if self.use_pyodide and self._pyodide_available:
-            return await self._execute_pyodide(code, timeout)
+            result = await self._execute_pyodide(code, timeout)
         else:
-            return await self._execute_subprocess(code, timeout)
+            result = await self._execute_subprocess(code, timeout)
+        result.execution_time_ms = (time.perf_counter() - start) * 1000
+        return result
 
     async def _execute_pyodide(self, code: str, timeout: float) -> PythonResult:
         """Execute via Pyodide (in-browser Python)"""
@@ -57,30 +59,33 @@ class PythonExecutor:
                 temp_path = f.name
 
             try:
-                # Run the script
                 proc = await asyncio.create_subprocess_exec(
                     'python3', temp_path,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
-                    timeout=timeout
                 )
 
-                stdout, stderr = await proc.communication()
+                try:
+                    stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout)
+                except asyncio.TimeoutError:
+                    if proc.returncode is None:
+                        try:
+                            proc.kill()
+                        except ProcessLookupError:
+                            pass
+                    await proc.communicate()
+                    raise
 
-                result = PythonResult(
+                return PythonResult(
                     success=proc.returncode == 0,
                     result=stdout.decode() if stdout else None,
                     error=stderr.decode() if stderr else "",
-                    execution_time_ms=(time.time() - start) * 1000
                 )
 
-                return result
-
             finally:
-                # Clean up temp file
                 try:
                     os.unlink(temp_path)
-                except:
+                except FileNotFoundError:
                     pass
 
         except asyncio.TimeoutError:
@@ -160,9 +165,15 @@ class PythonAPI:
 
     async def install_package(self, package: str, timeout: float = 60.0) -> Dict[str, Any]:
         """Install a Python package via pip"""
+        if not isinstance(package, str) or len(package) > 214 or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._-]*", package
+        ):
+            return {'success': False, 'error': 'Invalid package name'}
+
         try:
+            package_literal = json.dumps(package)
             result = await self.bridge.executor.execute(
-                f"import subprocess; subprocess.run(['pip', 'install', '{package}'], check=True)",
+                f"import subprocess; subprocess.run(['pip', 'install', {package_literal}], check=True)",
                 timeout=timeout
             )
             return {

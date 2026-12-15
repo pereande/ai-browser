@@ -4,36 +4,34 @@
 
 ```bash
 # Clone o repositório
-git clone https://github.com/seu-usuario/ai-browser.git
+git clone https://github.com/pereande/ai-browser.git
 cd ai-browser
 
 # Criar ambiente virtual
 python3 -m venv .venv
-source .venv/bin/activate
 
 # Instalar dependências de desenvolvimento
-pip install -r requirements.txt
-pip install pytest pytest-asyncio
+.venv/bin/python -m pip install -e '.[dev]'
 
 # Executar testes
-pytest -v
+.venv/bin/python -m pytest -v
 
-# Executar o browser
-python run.py
+# Iniciar o navegador (requer token e sessão gráfica)
+export AI_BROWSER_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+bash start.sh
 ```
 
 ## Estrutura de Arquivos
 
 ```
 ai-browser/
-├── src/                    # Código fonte (se usar src layout)
 ├── tests/                  # Testes unitários
 ├── examples/               # Exemplos de uso
-├── docs/                   # Documentação adicional
 ├── main.py                 # Entry point principal
 ├── accessibility.py        # Acessibilidade DOM
 ├── python_bridge.py        # Bridge Python
 ├── requirements.txt        # Dependências
+├── pyproject.toml          # Metadados e dependências do projeto
 └── package_mint.sh         # Build para Mint
 ```
 

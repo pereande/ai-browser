@@ -111,7 +111,7 @@ class AccessibilityTree:
 
         if 'elements' in data:
             raw_elements = data['elements']
-            tree.root = cls._parse_element(raw_elements, 0)
+            tree.root, _ = cls._parse_element(raw_elements, 0)
             tree._build_lookup(tree.root, tree.elements)
 
         return tree

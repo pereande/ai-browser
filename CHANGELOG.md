@@ -5,6 +5,19 @@ All notable changes to the AI-First Browser project will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Bind the API to loopback and require a bearer token of at least 32 characters.
+- Restrict API navigation to HTTP(S) and safely encode values passed to page JavaScript.
+- Stop returning filled form values in API responses.
+
+### Fixed
+- Repair the browser entry point, snapshot element IDs, and snapshot JSON response.
+- Correct the accessibility tree parser and Python package metadata.
+- Run the aiohttp server alongside the Qt event loop.
+- Fix subprocess timeouts and reject invalid package names in the experimental Python bridge.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

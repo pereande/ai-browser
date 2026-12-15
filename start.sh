@@ -16,12 +16,17 @@ fi
 # Activate virtual environment
 source "$VENV_DIR/bin/activate"
 
-# Install dependencies if needed
-if ! python3 -c "import PyQt6" 2>/dev/null; then
-    echo "Installing dependencies..."
-    pip install -r "${SCRIPT_DIR}/requirements.txt"
+if [ "${#AI_BROWSER_API_TOKEN}" -lt 32 ]; then
+    echo "Set AI_BROWSER_API_TOKEN to a random secret of at least 32 characters." >&2
+    echo "Example: export AI_BROWSER_API_TOKEN=\"\$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')\"" >&2
+    exit 1
 fi
 
-# Launch the browser
+# Install the application and its runtime dependencies if needed.
+if ! python3 -c "import PyQt6, aiohttp" 2>/dev/null; then
+    echo "Installing dependencies..."
+    python3 -m pip install -e "${SCRIPT_DIR}"
+fi
+
 echo "Starting AI-First Browser..."
 exec python3 "${SCRIPT_DIR}/main.py"

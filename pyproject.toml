@@ -30,11 +30,17 @@ dependencies = [
     "beautifulsoup4>=4.11.0",
 ]
 
+[project.scripts]
+ai-browser = "main:run_browser"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
     "pytest-asyncio>=0.21.0",
 ]
+
+[tool.setuptools]
+py-modules = ["main", "accessibility", "python_bridge"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

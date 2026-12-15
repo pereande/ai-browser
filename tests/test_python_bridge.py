@@ -3,7 +3,8 @@
 
 import pytest
 import asyncio
-from ai_browser.python_bridge import PythonExecutor, PythonResult, BrowserPythonBridge, PythonAPI
+from unittest.mock import AsyncMock, MagicMock
+from python_bridge import PythonExecutor, PythonResult, BrowserPythonBridge, PythonAPI
 
 
 class TestPythonExecutor:
@@ -80,5 +81,18 @@ class TestPythonAPI:
         async def run_test():
             result = await api.execute({})
             assert result['success'] is False
+
+        asyncio.run(run_test())
+
+    def test_install_package_rejects_code_as_package_name(self):
+        executor = MagicMock()
+        executor.execute = AsyncMock()
+        api = PythonAPI(BrowserPythonBridge(executor))
+
+        async def run_test():
+            result = await api.install_package("demo'; __import__('os').system('id')")
+
+            assert result['success'] is False
+            executor.execute.assert_not_awaited()
 
         asyncio.run(run_test())

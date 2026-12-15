@@ -3,7 +3,7 @@
 
 import pytest
 import json
-from ai_browser.accessibility import (
+from accessibility import (
     AccessibilityTree, Element, Bounds, Role,
     extract_aria_role, validate_element_id
 )
