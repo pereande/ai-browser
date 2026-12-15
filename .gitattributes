@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.txt text eol=lf
+*.toml text eol=lf
+LICENSE text eol=lf
+
+*.pyc binary
+*.so binary
+*.pyc binary
+__pycache__ export-ignore
+.gitignore export-ignore
+docs export-ignore
+tests export-ignore
+
+*.deb lingui
