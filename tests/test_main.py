@@ -3,6 +3,7 @@
 
 import pytest
 import asyncio
+import json
 from unittest.mock import MagicMock, patch
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -85,6 +86,47 @@ class TestAIAutomationServer:
 
         server = AIAutomationServer(MagicMock(), token=API_TOKEN)
         assert server.host == '127.0.0.1'
+
+    def test_fill_encodes_user_value_and_does_not_echo_it(self):
+        from main import AIAutomationServer
+
+        value = '`); window.location = "https://attacker.invalid"; //'
+        browser = MagicMock()
+
+        async def run_test():
+            server = AIAutomationServer(browser, token=API_TOKEN)
+            async with TestClient(TestServer(server.app)) as client:
+                response = await client.post(
+                    '/fill',
+                    headers={'Authorization': f'Bearer {API_TOKEN}'},
+                    json={'elementId': 'el-3', 'value': value},
+                )
+                body = await response.json()
+
+                assert response.status == 200
+                assert body == {'status': 'fill_requested', 'elementId': 'el-3'}
+                assert json.dumps(value) in browser.page.runJavaScript.call_args.args[0]
+
+        asyncio.run(run_test())
+
+    def test_snapshot_returns_json_object(self):
+        from main import AIAutomationServer
+        import json
+
+        browser = MagicMock()
+        browser.last_snapshot = json.dumps({'title': 'Example', 'elements': {}})
+
+        async def run_test():
+            server = AIAutomationServer(browser, token=API_TOKEN)
+            async with TestClient(TestServer(server.app)) as client:
+                response = await client.get(
+                    '/snapshot',
+                    headers={'Authorization': f'Bearer {API_TOKEN}'},
+                )
+
+                assert await response.json() == {'title': 'Example', 'elements': {}}
+
+        asyncio.run(run_test())
 
 
 class TestSnapshotExtraction:
