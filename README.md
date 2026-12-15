@@ -10,6 +10,7 @@ A browser designed for AI-powered web automation without visual screenshots. Use
 - **Python execution**: Run Python code in the browser context
 - **HTTP API**: Control via REST endpoints
 - **WebSocket support**: Real-time interaction
+- **🎨 Configurações visuais**: Interface gráfica para gerenciar token da API
 
 ## Quick Start
 
@@ -26,6 +27,21 @@ Or use the launcher script:
 chmod +x start.sh
 ./start.sh
 ```
+
+### Configurações Gráficas
+
+Clique no ícone **⚙️** na barra de ferramentas para:
+- **Gerar um novo token de API** com um clique
+- **Copiar o token para a área de transferência**
+- **Visualizar informações de uso**
+
+Para usar o token:
+```bash
+export AI_BROWSER_API_TOKEN="seu-token-aqui"
+./start.sh
+```
+
+> 💡 O token é opcional! Sem token, o browser funciona normalmente.
 
 ## API Endpoints
 
@@ -137,6 +153,42 @@ Example interaction:
 - Python 3.8+
 - Qt 6.4+ (installed via pip)
 
+## Installation
+
+See [INSTALL.md](INSTALL.md) for detailed installation instructions.
+
+## Removal/Uninstall
+
+```bash
+# Remove installed package
+pip uninstall ai-browser
+
+# Remove executable (if installed via package_mint.sh)
+sudo rm /usr/local/bin/ai-browser
+
+# Remove desktop entry
+rm ~/.local/share/applications/ai-browser.desktop
+```
+
+## Development
+
+```bash
+# Clone and setup
+git clone https://github.com/pereande/ai-browser.git
+cd ai-browser
+pip install -r requirements.txt
+
+# Run tests
+pytest -v
+
+# Run
+python run.py
+```
+
 ## License
 
 MIT License
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md)

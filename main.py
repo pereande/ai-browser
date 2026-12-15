@@ -13,15 +13,89 @@ from pathlib import Path
 from typing import Any
 
 from aiohttp import web
-from PyQt6.QtCore import QUrl, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QMainWindow, QVBoxLayout, QWidget, QToolBar, QAction, QLineEdit
+from PyQt6.QtCore import QUrl, Qt, QTimer, pyqtSignal, QClipboard
+from PyQt6.QtWidgets import (QApplication, QMainWindow, QVBoxLayout, QWidget,
+                              QToolBar, QAction, QLineEdit, QDialog, QGridLayout,
+                              QLabel, QPushButton, QLineEdit as QLE, QHBoxLayout,
+                              QMessageBox)
 from PyQt6.QtWebEngineWidgets import QWebEngineView, QWebEnginePage
+from PyQt6.QtGui import QIcon
+import secrets
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 # Global browser window reference
 browser_window = None
+
+
+class SettingsDialog(QDialog):
+    """Configuration dialog for API token"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("⚙️ Configurações do AI-Browser")
+        self.setModal(True)
+        self.resize(450, 200)
+        self._setup_ui()
+        self._load_settings()
+
+    def _setup_ui(self):
+        """Setup UI elements"""
+        layout = QGridLayout()
+
+        # Token label
+        layout.addWidget(QLabel("Token da API:", 0, 0, 1, 2))
+
+        # Token display
+        self.token_label = QLineEdit()
+        self.token_label.setReadOnly(True)
+        self.token_label.setPlaceholderText("Sem token definido")
+        layout.addWidget(self.token_label, 1, 0, 1, 2)
+
+        # Generate button
+        self.gen_btn = QPushButton("🎲 Gerar Novo Token")
+        self.gen_btn.clicked.connect(self._generate_token)
+        layout.addWidget(self.gen_btn, 2, 0)
+
+        # Copy button
+        self.copy_btn = QPushButton("📋 Copiar")
+        self.copy_btn.clicked.connect(self._copy_token)
+        layout.addWidget(self.copy_btn, 2, 1)
+
+        # Close button
+        close_btn = QPushButton("✓ Fechar")
+        close_btn.clicked.connect(self.accept)
+        layout.addWidget(close_btn, 3, 0, 1, 2)
+
+        self.setLayout(layout)
+
+    def _load_settings(self):
+        """Load settings from environment or config file"""
+        import os
+        token = os.environ.get('AI_BROWSER_API_TOKEN', '')
+        if token:
+            self.token_label.setText(token)
+
+    def _generate_token(self):
+        """Generate a new random token"""
+        token = secrets.token_urlsafe(32)
+        self.token_label.setText(token)
+
+        # Show info about using it
+        QMessageBox.information(self, "Token Gerado",
+            "Novo token gerado!\n\n"
+            "Para usá-lo, inicie o browser com:\n"
+            "  export AI_BROWSER_API_TOKEN=\"" + token + "\"\n"
+            "  ./start.sh")
+
+    def _copy_token(self):
+        """Copy token to clipboard"""
+        token = self.token_label.text()
+        if token:
+            clipboard = QApplication.clipboard()
+            clipboard.setText(token)
+            QMessageBox.information(self, "Copiado", "Token copiado para a área de transferência!")
 
 
 class BrowserWindow(QMainWindow):
@@ -59,10 +133,21 @@ class BrowserWindow(QMainWindow):
         self.page.loadStarted.connect(self._on_load_started)
         self.page.loadProgress.connect(self._on_load_progress)
 
+    def _open_settings(self):
+        """Open settings dialog"""
+        dialog = SettingsDialog(self)
+        dialog.exec()
+
     def _create_toolbar(self):
         """Create navigation toolbar"""
         toolbar = QToolBar()
         self.addToolBar(toolbar)
+
+        # Settings action (cog icon)
+        settings_action = QAction("⚙️", self)
+        settings_action.setToolTip("Configurações")
+        settings_action.triggered.connect(self._open_settings)
+        toolbar.addAction(settings_action)
 
         # Back action
         back_action = QAction("←", self)

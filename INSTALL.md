@@ -97,3 +97,50 @@ Mude a porta em `main.py`:
 ```python
 server = AIAutomationServer(browser_window, port=8081)
 ```
+
+## Remoção/Desinstalação
+
+### Remoção rápida (pip):
+```bash
+pip uninstall ai-browser
+# Ou manualmente
+rm -rf /path/to/ai-browser
+```
+
+### Remoção do executável:
+```bash
+# Parar processo (se estiver rodando)
+pkill -f ai-browser
+
+# Remover o executável
+sudo rm /usr/local/bin/ai-browser
+
+# Remover desktop entry (se criado)
+rm ~/.local/share/applications/ai-browser.desktop
+```
+
+### Remoção do pacote DEB:
+```bash
+sudo dpkg -r ai-browser
+# Ou
+sudo apt-get remove ai-browser
+```
+
+### Remoção do pacote PyInstaller:
+```bash
+# Remover diretório dist
+rm -rf dist/
+rm -rf build/
+
+# Remover spec file
+rm ai-browser.spec
+```
+
+### Limpeza completa:
+```bash
+# Remover diretório completo
+rm -rf /path/to/ai-browser
+
+# Limpar caches Python
+pip cache purge
+```
