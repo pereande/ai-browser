@@ -14,6 +14,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from aiohttp import web
 from PyQt6.QtCore import QUrl, Qt, QTimer, pyqtSignal
@@ -119,105 +120,50 @@ class BrowserWindow(QMainWindow):
 
     def _take_snapshot(self):
         """Extract accessibility tree and store as snapshot"""
-        html = self.page.runJavaScript('document.documentElement.outerHTML')
-
-        # Create accessibility tree via JavaScript
         script = '''
         (function() {
-            const tree = {
-                id: 'root',
-                role: 'document',
-                name: document.title,
-                tagName: 'html',
-                children: [],
-                attributes: {},
-                bounds: { x: 0, y: 0, width: 0, height: 0 }
-            };
+            let elementCount = 0;
+            const ignoredTags = new Set(['SCRIPT', 'STYLE', 'META']);
 
-            function walk(node, parent, counter) {
-                const walker = document.createTreeWalker(
-                    node,
-                    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-                    null,
-                    false
-                );
+            function walk(el) {
+                if (ignoredTags.has(el.tagName)) return null;
 
-                const visited = new Set();
-                let elementCount = counter;
+                const elementId = `el-${++elementCount}`;
+                el.setAttribute('data-ai-id', elementId);
+                const rect = el.getBoundingClientRect();
+                const tagName = el.tagName.toLowerCase();
+                const label = el.getAttribute('aria-label') ||
+                    el.getAttribute('alt') || el.title || el.innerText || el.textContent || '';
+                const attributes = [];
 
-                while (walker.nextNode()) {
-                    const el = walker.currentNode;
-
-                    // Skip if we've visited this node
-                    if (visited.has(el)) continue;
-                    visited.add(el);
-
-                    // Skip script and style elements
-                    if (el.tagName && (el.tagName.toLowerCase() === 'script' ||
-                                      el.tagName.toLowerCase() === 'style' ||
-                                      el.tagName.toLowerCase() === 'meta')) {
-                        continue;
-                    }
-
-                    const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : {};
-                    const ariaRole = el.getAttribute('role') || el.getAttribute('aria-roledescription') ||
-                                     el.tagName.toLowerCase();
-                    const ariaLabel = el.getAttribute('aria-label') ||
-                                      el.getAttribute('alt') ||
-                                      el.textContent ||
-                                      el.title || '';
-
-                    const elementId = `el-${++elementCount}`;
-
-                    const elementData = {
-                        id: elementId,
-                        role: ariaRole,
-                        name: ariaLabel.trim().substring(0, 200),
-                        tagName: el.tagName ? el.tagName.toLowerCase() : '',
-                        attributes: [],
-                        bounds: {
-                            x: rect.x || 0,
-                            y: rect.y || 0,
-                            width: rect.width || 0,
-                            height: rect.height || 0
-                        },
-                        enabled: !el.disabled,
-                        isLink: el.tagName && el.tagName.toLowerCase() === 'a',
-                        isInput: el.tagName && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName),
-                        isButton: el.tagName && ['BUTTON'].includes(el.tagName) ||
-                                  (el.getAttribute('role') === 'button')
-                    };
-
-                    // Collect important attributes
-                    const importantAttrs = ['href', 'src', 'type', 'placeholder',
-                                           'value', 'name', 'id', 'class', 'tabindex'];
-                    for (const attr of importantAttrs) {
-                        const val = el.getAttribute(attr);
-                        if (val) elementData.attributes.push({ name: attr, value: val });
-                    }
-
-                    // Get children
-                    const children = [];
-                    for (const child of el.children) {
-                        const childData = walk(child, elementData, elementCount);
-                        if (childData) {
-                            children.push(childData);
-                            elementCount = childData._count;
-                            delete childData._count;
-                        }
-                    }
-
-                    elementData.children = children;
-                    elementData._count = elementCount;
-
-                    return elementData;
+                for (const name of ['href', 'src', 'type', 'placeholder', 'value',
+                                    'name', 'id', 'class', 'tabindex']) {
+                    const value = el.getAttribute(name);
+                    if (value !== null) attributes.push({ name, value });
                 }
 
-                return null;
+                return {
+                    id: elementId,
+                    role: el.getAttribute('role') || el.getAttribute('aria-roledescription') || tagName,
+                    name: label.trim().slice(0, 200),
+                    tagName,
+                    attributes,
+                    bounds: {
+                        x: rect.x || 0,
+                        y: rect.y || 0,
+                        width: rect.width || 0,
+                        height: rect.height || 0
+                    },
+                    enabled: !el.disabled,
+                    isLink: tagName === 'a',
+                    isInput: ['input', 'textarea', 'select'].includes(tagName),
+                    isButton: tagName === 'button' || el.getAttribute('role') === 'button',
+                    children: Array.from(el.children).map(walk).filter(Boolean)
+                };
             }
 
             try {
-                const snapshot = walk(document.documentElement, tree, 0);
+                const snapshot = walk(document.documentElement);
                 return JSON.stringify({
                     title: document.title,
                     url: window.location.href,
@@ -241,10 +187,28 @@ class BrowserWindow(QMainWindow):
 class AIAutomationServer:
     """HTTP/WebSocket server for AI automation commands"""
 
-    def __init__(self, browser: BrowserWindow, port: int = 8080):
+    def __init__(self, browser: BrowserWindow, token: str, port: int = 8080):
+        if not isinstance(token, str) or len(token) < 32:
+            raise ValueError("AI_BROWSER_API_TOKEN must contain at least 32 characters.")
+
         self.browser = browser
+        self.host = "127.0.0.1"
         self.port = port
-        self.app = web.Application()
+        self.token = token
+
+        @web.middleware
+        async def require_token(request, handler):
+            supplied = request.headers.get("Authorization", "").encode("utf-8")
+            expected = f"Bearer {self.token}".encode("utf-8")
+            if not hmac.compare_digest(supplied, expected):
+                return web.json_response(
+                    {"error": "Unauthorized"},
+                    status=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+            return await handler(request)
+
+        self.app = web.Application(middlewares=[require_token])
         self.setup_routes()
 
     def setup_routes(self):
@@ -278,12 +242,20 @@ POST /evaluate           - Execute JavaScript {script: string}
     async def snapshot(self, request):
         """Get current page snapshot"""
         if self.browser.last_snapshot:
-            return web.json_response(self.browser.last_snapshot)
+            try:
+                snapshot = json.loads(self.browser.last_snapshot)
+            except (TypeError, json.JSONDecodeError):
+                return web.json_response({'error': 'Invalid snapshot data'}, status=500)
+            return web.json_response(snapshot)
         # Trigger snapshot now
         self.browser._take_snapshot()
         await asyncio.sleep(0.5)
         if self.browser.last_snapshot:
-            return web.json_response(self.browser.last_snapshot)
+            try:
+                snapshot = json.loads(self.browser.last_snapshot)
+            except (TypeError, json.JSONDecodeError):
+                return web.json_response({'error': 'Invalid snapshot data'}, status=500)
+            return web.json_response(snapshot)
         return web.json_response({'error': 'No snapshot available'}, status=500)
 
     async def navigate(self, request):
@@ -291,8 +263,9 @@ POST /evaluate           - Execute JavaScript {script: string}
         try:
             data = await request.json()
             url = data.get('url')
-            if not url:
-                return web.json_response({'error': 'URL required'}, status=400)
+            parsed_url = urlsplit(url) if isinstance(url, str) else None
+            if not parsed_url or parsed_url.scheme not in {'http', 'https'} or not parsed_url.netloc:
+                return web.json_response({'error': 'A valid HTTP(S) URL is required'}, status=400)
             self.browser.navigate_to(url)
             return web.json_response({'status': 'navigating', 'url': url})
         except Exception as e:
@@ -303,24 +276,17 @@ POST /evaluate           - Execute JavaScript {script: string}
         try:
             data = await request.json()
             element_id = data.get('elementId')
-            if not element_id:
-                return web.json_response({'error': 'elementId required'}, status=400)
+            if not isinstance(element_id, str) or not re.fullmatch(r'el-[1-9]\d*', element_id):
+                return web.json_response({'error': 'Invalid elementId'}, status=400)
 
-            # Find element and click
+            element_id_js = json.dumps(element_id)
             script = f'''
             (function() {{
-                const element = document.querySelector('[data-ai-id="{element_id}'], #{element_id}');
+                const element = Array.from(document.querySelectorAll('[data-ai-id]'))
+                    .find((candidate) => candidate.getAttribute('data-ai-id') === {element_id_js});
                 if (element) {{
                     element.click();
                     return {{ success: true }};
-                }}
-                // Try to find by ID pattern
-                const allElements = document.querySelectorAll('[id], a, button, input');
-                for (const el of allElements) {{
-                    if (el.id === "{element_id}" || el.id && el.id.includes("{element_id}")) {{
-                        el.click();
-                        return {{ success: true, method: "id-fallback" }};
-                    }}
                 }}
                 return {{ success: false, error: "Element not found" }};
             }})();
@@ -368,12 +334,17 @@ POST /evaluate           - Execute JavaScript {script: string}
         try:
             data = await request.json()
             script = data.get('script')
-            if not script:
-                return web.json_response({'error': 'script required'}, status=400)
+            if not isinstance(script, str) or not script.strip():
+                return web.json_response({'error': 'script must be a non-empty string'}, status=400)
 
             # Queue the script execution
-            future = asyncio.Future()
-            self.browser.page.runJavaScript(script, lambda result: future.set_result(result))
+            future = asyncio.get_running_loop().create_future()
+
+            def finish_evaluation(result):
+                if not future.done():
+                    future.set_result(result)
+
+            self.browser.page.runJavaScript(script, finish_evaluation)
 
             # Wait for result
             result = await asyncio.wait_for(future, timeout=5.0)
@@ -387,34 +358,51 @@ POST /evaluate           - Execute JavaScript {script: string}
         """Run the server"""
         runner = web.AppRunner(self.app)
         await runner.setup()
-        site = web.TCPSite(runner, '0.0.0.0', self.port)
-        await site.start()
-        logger.info(f"AI Automation API running on http://0.0.0.0:{self.port}")
+        try:
+            site = web.TCPSite(runner, self.host, self.port)
+            await site.start()
+        except Exception:
+            await runner.cleanup()
+            raise
+        logger.info(f"AI Automation API running on http://{self.host}:{self.port}")
+        return runner
 
 
 def run_browser():
     """Run the browser application"""
     global browser_window
 
+    token = os.environ.get("AI_BROWSER_API_TOKEN", "")
+    if len(token) < 32:
+        raise SystemExit(
+            "Set AI_BROWSER_API_TOKEN to a random secret of at least 32 characters."
+        )
+
     app = QApplication(sys.argv)
 
     browser_window = BrowserWindow()
-    browser_window.show()
-
-    # Create server
-    server = AIAutomationServer(browser_window)
-
-    # Start asyncio event loop in a timer
+    server = AIAutomationServer(browser_window, token=token)
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
+    runner = None
+    timer = QTimer()
 
-    async def run_server():
-        await server.run()
+    def process_asyncio_events():
+        loop.call_soon(loop.stop)
+        loop.run_forever()
 
-    # Run asyncio server
-    QTimer.singleShot(0, lambda: asyncio.create_task(run_server()))
+    timer.timeout.connect(process_asyncio_events)
+    timer.start(10)
 
-    sys.exit(app.exec())
+    try:
+        runner = loop.run_until_complete(server.run())
+        browser_window.show()
+        return app.exec()
+    finally:
+        timer.stop()
+        if runner is not None:
+            loop.run_until_complete(runner.cleanup())
+        loop.close()
 
 
 if __name__ == '__main__':
