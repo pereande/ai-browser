@@ -1,83 +1,182 @@
 # Instalação do AI-Browser
 
-## Requisitos
-
-- Linux com X11 ou Wayland
-- Python 3.8 ou superior
-- Uma sessão gráfica disponível para a janela Qt
-
-## Instalação recomendada
+## Opção 1: Instalação Rápida (Recomendado)
 
 ```bash
-git clone https://github.com/pereande/ai-browser.git
-cd ai-browser
-bash start.sh
+cd /path/to/ai-browser
+
+# Instalar dependências (usar venv para evitar conflito de versões)
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Ou usar o script de inicialização
+chmod +x start.sh
+./start.sh
 ```
 
-O script cria `.venv`, instala o aplicativo e suas dependências sem `sudo`, e inicia o navegador. Na primeira execução, o aplicativo gera um token aleatório e o salva em `~/.config/ai-browser/api-token` com permissão `0600` (ou em `$XDG_CONFIG_HOME/ai-browser/api-token`). A pasta do aplicativo usa permissão `0700`.
+## Opção 2: Usar Pacotes do Sistema (Ubuntu/Debian/Mint)
 
-Para instalar sem iniciar o navegador:
+Para evitar conflitos de versão entre PyQt6 pip e bibliotecas do sistema:
 
+```bash
+sudo apt-get install python3-pyqt6 python3-pyqt6.qtwebengine
+```
+
+Depois, execute diretamente:
+```bash
+python3 main.py
+```
+
+## Opção 3: Gerar Executável para Linux Mint
+
+```bash
+# Tornar executável
+chmod +x package_mint.sh
+
+# Gerar o executável
+./package_mint.sh
+
+# O resultado estará em dist/
+```
+
+### Usar o executável gerado:
+
+```bash
+# Instalar o executável
+cd dist
+sudo ./install.sh
+
+# Ou copiar manualmente
+sudo cp bin/ai-browser /usr/local/bin/
+```
+
+## Opção 4: Pacote DEB (Debian/Ubuntu/Mint)
+
+```bash
+chmod +x install_deb.sh
+./install_deb.sh
+
+# Instalar o .deb gerado
+sudo dpkg -i ai-browser_0.1.0_amd64.deb
+sudo apt-get install -f  # Corrigir dependências
+```
+
+## Opção 5: Instalação como Pacote Python
+
+```bash
+pip install .
+# Ou
+pip install -e .
+```
+
+## Verificando a Instalação
+
+```bash
+# Verificar se está instalado
+which ai-browser
+
+# Ver versão
+ai-browser --version
+
+# Iniciar
+ai-browser
+```
+
+## Dependências Necessárias
+
+### PyQt6/Qt
+
+Para instalação via pip (recomendado usar venv):
+```bash
+pip install PyQt6 PyQt6-WebEngine
+```
+
+Para instalação via apt (Ubuntu/Debian/Mint):
+```bash
+sudo apt-get install python3-pyqt6 python3-pyqt6.qtwebengine
+```
+
+### Sistema (Mint/Ubuntu) - Para desenvolvimento
+
+```bash
+sudo apt-get install qt6-base-dev qt6-webengine-dev
+```
+
+## Solução de Problemas
+
+### Problema: "No module named PyQt6" ou "undefined symbol"
+Isso ocorre quando há conflito entre versão pip e bibliotecas do sistema.
+
+**Solução 1: Use o venv (recomendado)**
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -e .
+source .venv/bin/activate
+pip install -r requirements.txt
+./start.sh
 ```
 
-Para instalar também as dependências de desenvolvimento:
-
+**Solução 2: Use pacotes do sistema**
 ```bash
-.venv/bin/python -m pip install -e '.[dev]'
+sudo apt-get install python3-pyqt6 python3-pyqt6.qtwebengine
+python3 main.py
 ```
 
-## Usar a API
-
-A API escuta somente em `127.0.0.1:8080` e exige `Authorization: Bearer <token>` em todas as rotas. Copie o token nas configurações do navegador e defina-o no terminal que fará as chamadas:
-
+### Problema: Browser não abre
+Verifique se tem permissões X11:
 ```bash
-export AI_BROWSER_API_TOKEN='cole-o-token-copiado-aqui'
-curl --fail-with-body \
-  -H "Authorization: Bearer $AI_BROWSER_API_TOKEN" \
-  http://127.0.0.1:8080/snapshot
+echo $DISPLAY
 ```
 
-Para navegar:
+### Problema: Porta 8080 ocupada
+Mude a porta em `main.py`:
+```python
+server = AIAutomationServer(browser_window, port=8081)
+```
 
+## Remoção/Desinstalação
+
+### Remoção rápida (pip):
 ```bash
-curl --fail-with-body \
-  -H "Authorization: Bearer $AI_BROWSER_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"url":"https://example.com"}' \
-  http://127.0.0.1:8080/navigate
+pip uninstall ai-browser
+# Ou manualmente
+rm -rf /path/to/ai-browser
 ```
 
-Rotas suportadas: `GET /`, `GET /snapshot` e `POST /navigate`, `/click`, `/fill` e `/evaluate`. A navegação aceita apenas URLs HTTP(S). IDs de elementos, no formato `el-N`, são gerados no snapshot; solicite um novo após cada navegação ou alteração da página.
-
-Não exponha a API por proxy, túnel ou interface de rede. `/evaluate` executa JavaScript na página atual e `/snapshot` pode conter conteúdo privado.
-
-## Verificação
-
+### Remoção do executável:
 ```bash
-.venv/bin/python -m pytest -q
+# Parar processo (se estiver rodando)
+pkill -f ai-browser
+
+# Remover o executável
+sudo rm /usr/local/bin/ai-browser
+
+# Remover desktop entry (se criado)
+rm ~/.local/share/applications/ai-browser.desktop
 ```
 
-`python_bridge.py` executa código Python com as permissões do usuário. Ele não é exposto pela API HTTP; não o use com código não confiável.
-
-## Remoção
-
-Feche o navegador e, a partir do diretório do projeto:
-
+### Remoção do pacote DEB:
 ```bash
-.venv/bin/python -m pip uninstall ai-browser
-rm -rf .venv
+sudo dpkg -r ai-browser
+# Ou
+sudo apt-get remove ai-browser
 ```
 
-O token é mantido para uma reinstalação. Para apagá-lo também, remova especificamente `~/.config/ai-browser/api-token` (ou o arquivo sob `$XDG_CONFIG_HOME`).
+### Remoção do pacote PyInstaller:
+```bash
+# Remover diretório dist
+rm -rf dist/
+rm -rf build/
 
-`package_mint.sh` e `install_deb.sh` são scripts legados e não fazem parte do caminho recomendado; podem usar `sudo` e remover diretórios de build. Não os execute sem revisar seus efeitos.
+# Remover spec file
+rm ai-browser.spec
+```
 
-## Solução de problemas
+### Limpeza completa:
+```bash
+# Remover diretório completo
+rm -rf /path/to/ai-browser
 
-- **Token não aceito:** copie novamente o token atual nas configurações; uma rotação invalida o token anterior.
-- **PyQt6 não encontrado:** execute `bash start.sh`; o script instala as dependências no `.venv`.
-- **A janela não abre:** confirme que a sessão X11/Wayland está disponível e que `DISPLAY` ou `WAYLAND_DISPLAY` está definido.
-- **Porta 8080 ocupada:** encerre a outra aplicação local ou altere `port` na criação de `AIAutomationServer` em `main.py`.
+# Limpar caches Python
+pip cache purge
+```
