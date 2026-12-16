@@ -38,14 +38,15 @@ if [ -f "${SCRIPT_DIR}/run" ]; then
     exec "${SCRIPT_DIR}/run" "$@"
 else
     # Fallback para instalação via pip
-    exec python3 -c "from main import run_browser; run_browser()" "$@"
+    exec python3 "${SCRIPT_DIR}/main.py" "$@"
 fi
 WRAPPER
 
 chmod +x "${BUILD_DIR}/ai-browser_0.1.0/usr/bin/ai-browser"
 
 # Copiar código Python (fallback)
-cp -r *.py "${BUILD_DIR}/ai-browser_0.1.0/usr/share/ai-browser/"
+cp -r "${SCRIPT_DIR}"/*.py "${BUILD_DIR}/ai-browser_0.1.0/usr/share/ai-browser/"
+cp -r "${SCRIPT_DIR}/ai_browser" "${BUILD_DIR}/ai-browser_0.1.0/usr/share/ai-browser/"
 
 # Criar desktop entry
 cat > "${BUILD_DIR}/ai-browser_0.1.0/usr/share/applications/ai-browser.desktop" << 'DESKTOP'
@@ -70,7 +71,7 @@ Version: 0.1.0
 Section: web
 Priority: optional
 Architecture: all
-Depends: python3, python3-pyqt5, python3-pyqt5-webengine, python3-aiohttp, python3-bs4
+Depends: python3, python3-pyqt6, python3-pyqt6.qtwebengine, python3-aiohttp, python3-bs4
 Maintainer: AI-Browser Team
 Description: AI-First Web Browser
  AI-First Web Browser for Linux, designed for AI automation without screenshots.

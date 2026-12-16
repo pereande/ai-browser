@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Add a graphical API-token settings dialog with copy, visibility, and rotation controls.
 - Persist API tokens in a private per-user config file; migrate an existing environment token on first launch.
+- Move accessibility and Python bridge modules into the `ai_browser` package with root compatibility shims.
 
 ### Security
 - Bind the API to loopback and require a bearer token of at least 32 characters.

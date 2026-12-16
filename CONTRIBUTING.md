@@ -29,8 +29,10 @@ ai-browser/
 ├── tests/                  # Testes unitários
 ├── examples/               # Exemplos de uso
 ├── main.py                 # Entry point principal
-├── accessibility.py        # Acessibilidade DOM
-├── python_bridge.py        # Bridge Python
+├── ai_browser/             # Módulos Python do pacote
+│   ├── accessibility.py    # Acessibilidade DOM
+│   └── python_bridge.py    # Bridge Python
+├── token_store.py          # Armazenamento local do token
 ├── requirements.txt        # Dependências
 ├── pyproject.toml          # Metadados e dependências do projeto
 └── package_mint.sh         # Build para Mint

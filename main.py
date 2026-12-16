@@ -417,7 +417,7 @@ POST /evaluate           - Execute JavaScript {script: string}
                     element.dispatchEvent(new Event('change', {{ bubbles: true }}));
                     return {{ success: true }};
                 }}
-                return {{ success: false, error: "Input element not found" }};
+                return {{ success: false, error: 'Input element not found' }};
             }})();
             '''
 

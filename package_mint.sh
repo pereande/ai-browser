@@ -6,6 +6,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST_DIR="${SCRIPT_DIR}/dist"
+cd "${SCRIPT_DIR}"
 
 echo "=========================================="
 echo "AI-Browser - Linux Mint Executable Builder"
@@ -41,12 +42,11 @@ cat > "${SCRIPT_DIR}/ai-browser.spec" << 'SPECEOF'
 block_cipher = None
 
 a = Analysis(
-    ['run.py'],
-    pathex=['/home/user/ai-browser'],
+    ['main.py'],
+    pathex=['.'],
     binaries=[],
     datas=[
-        ('accessibility.py', '.'),
-        ('python_bridge.py', '.'),
+        ('ai_browser', 'ai_browser'),
     ],
     hiddenimports=[
         'PyQt6',
@@ -103,7 +103,7 @@ SPECEOF
 
 # Build
 echo "Gerando executável..."
-pyinstaller --noconfirm --name ai-browser run.py
+pyinstaller --noconfirm ai-browser.spec
 
 # Criar script de lançamento no sistema
 echo "Configurando integração com sistema..."

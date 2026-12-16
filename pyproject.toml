@@ -40,6 +40,7 @@ dev = [
 ]
 
 [tool.setuptools]
+packages = ["ai_browser"]
 py-modules = ["main", "accessibility", "python_bridge", "token_store"]
 
 [tool.pytest.ini_options]
