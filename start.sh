@@ -13,18 +13,27 @@ if [ ! -d "$VENV_DIR" ]; then
     python3 -m venv "$VENV_DIR"
 fi
 
-# Activate virtual environment
-source "$VENV_DIR/bin/activate"
+PYTHON="${VENV_DIR}/bin/python"
+if [ ! -x "$PYTHON" ]; then
+    echo "Virtual environment is missing its Python executable: $PYTHON" >&2
+    exit 1
+fi
 
 # Install the application and its runtime dependencies if needed.
-if ! python3 -c '
+if ! "$PYTHON" -c '
 import aiohttp, bs4
 from PyQt6.QtWebEngineCore import QWebEnginePage
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 ' 2>/dev/null; then
     echo "Installing dependencies..."
-    python3 -m pip install -e "${SCRIPT_DIR}"
+    if ! "$PYTHON" -m pip --version >/dev/null 2>&1; then
+        if ! "$PYTHON" -m ensurepip --upgrade; then
+            echo "Could not bootstrap pip in .venv. Recreate the environment as your user (do not use sudo)." >&2
+            exit 1
+        fi
+    fi
+    "$PYTHON" -m pip install -e "${SCRIPT_DIR}"
 fi
 
 echo "Starting AI-First Browser..."
-exec python3 "${SCRIPT_DIR}/main.py"
+exec "$PYTHON" "${SCRIPT_DIR}/main.py"
