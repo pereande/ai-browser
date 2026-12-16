@@ -43,6 +43,21 @@ export AI_BROWSER_API_TOKEN="seu-token-aqui"
 
 > 💡 O token é opcional! Sem token, o browser funciona normalmente.
 
+### Modo API Headless (para testes e CI)
+
+Para ambientes sem interface gráfica, um servidor API headless está disponível:
+
+```bash
+# Iniciar servidor API (não requer Qt WebEngine)
+source .venv/bin/activate
+python3 api_server.py
+```
+
+Ou usar o launcher:
+```bash
+python3 /tmp/api_server_test.py
+```
+
 ## API Endpoints
 
 The browser exposes a REST API on `http://localhost:8080`:
@@ -142,10 +157,12 @@ Example interaction:
 ## Files
 
 - `main.py` - Main browser with Qt WebEngine and HTTP server
-- `accessibility.py` - DOM accessibility tree extraction
-- `python_bridge.py` - Python execution integration
+- `ai_browser/accessibility.py` - DOM accessibility tree extraction
+- `ai_browser/python_bridge.py` - Python execution integration
+- `ai_browser/__init__.py` - Package initialization
 - `requirements.txt` - Python dependencies
 - `start.sh` - Launch script with venv support
+- `tests/` - Unit tests for all modules
 
 ## Requirements
 

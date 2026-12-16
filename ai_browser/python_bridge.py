@@ -10,6 +10,7 @@ import logging
 import subprocess
 import tempfile
 import os
+import time
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 
@@ -34,21 +35,20 @@ class PythonExecutor:
 
     async def execute(self, code: str, timeout: float = 10.0) -> PythonResult:
         """Execute Python code and return result"""
-        import time
         start = time.time()
 
         if self.use_pyodide and self._pyodide_available:
-            return await self._execute_pyodide(code, timeout)
+            return await self._execute_pyodide(code, timeout, start)
         else:
-            return await self._execute_subprocess(code, timeout)
+            return await self._execute_subprocess(code, timeout, start)
 
-    async def _execute_pyodide(self, code: str, timeout: float) -> PythonResult:
+    async def _execute_pyodide(self, code: str, timeout: float, start: float = None) -> PythonResult:
         """Execute via Pyodide (in-browser Python)"""
         # This would be called from within the browser context using Pyodide
         # For now, fall back to subprocess
-        return await self._execute_subprocess(code, timeout)
+        return await self._execute_subprocess(code, timeout, start)
 
-    async def _execute_subprocess(self, code: str, timeout: float) -> PythonResult:
+    async def _execute_subprocess(self, code: str, timeout: float, start: float = None) -> PythonResult:
         """Execute Python in a subprocess"""
         try:
             # Create temp file with code
@@ -61,11 +61,22 @@ class PythonExecutor:
                 proc = await asyncio.create_subprocess_exec(
                     'python3', temp_path,
                     stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                    timeout=timeout
+                    stderr=asyncio.subprocess.PIPE
                 )
 
-                stdout, stderr = await proc.communication()
+                try:
+                    stdout, stderr = await asyncio.wait_for(
+                        proc.communicate(),
+                        timeout=timeout
+                    )
+                except asyncio.TimeoutError:
+                    proc.kill()
+                    await proc.wait()
+                    return PythonResult(
+                        success=False,
+                        error=f"Execution timed out after {timeout}s",
+                        execution_time_ms=(time.time() - start) * 1000
+                    )
 
                 result = PythonResult(
                     success=proc.returncode == 0,

@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import Any
 
 from aiohttp import web
-from PyQt6.QtCore import QUrl, Qt, QTimer, pyqtSignal, QClipboard
+from PyQt6.QtCore import QUrl, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QVBoxLayout, QWidget,
-                              QToolBar, QAction, QLineEdit, QDialog, QGridLayout,
+                              QToolBar, QLineEdit, QDialog, QGridLayout,
                               QLabel, QPushButton, QLineEdit as QLE, QHBoxLayout,
                               QMessageBox)
 from PyQt6.QtWebEngineWidgets import QWebEngineView, QWebEnginePage
-from PyQt6.QtGui import QIcon
+from PyQt6.QtGui import QClipboard, QAction, QIcon
 import secrets
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -418,18 +418,21 @@ POST /evaluate           - Execute JavaScript {script: string}
             element_id = data.get('elementId')
             value = data.get('value', '')
 
-            script = f'''
+            # Escape value for JavaScript using json.dumps
+            escaped_value = json.dumps(value)[1:-1]  # Remove surrounding quotes
+
+            script = f"""
             (function() {{
                 const element = document.querySelector('[{element_id}'], #{element_id}');
                 if (element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA')) {{
-                    element.value = `{value.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\n/g, "\\n")}`;
+                    element.value = "{escaped_value}";
                     element.dispatchEvent(new Event('input', {{ bubbles: true }}));
                     element.dispatchEvent(new Event('change', {{ bubbles: true }}));
                     return {{ success: true }};
                 }}
-                return {{ success: false, error: "Input element not found" }};
+                return {{ success: false, error: 'Input element not found' }};
             }})();
-            '''
+            """
 
             self.browser.page.runJavaScript(script, lambda result: None)
             return web.json_response({'status': 'fill_requested', 'elementId': element_id, 'value': value})

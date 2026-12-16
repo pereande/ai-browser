@@ -1,17 +1,13 @@
 # AI-First Browser Dependencies
 # Core browser engine
-PyQt6>=6.4.0
-PyQt6-WebEngine>=6.4.0
+PyQt6>=6.7.0
+PyQt6-WebEngine>=6.7.0
 
 # HTTP/WebSocket server
 aiohttp>=3.8.0
 
-# Python execution
-pyodide>=0.24.0
-
 # Data utilities
 beautifulsoup4>=4.11.0
-lxml>=4.9.0
 
 # Testing
 pytest>=7.0.0
