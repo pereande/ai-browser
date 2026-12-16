@@ -16,10 +16,11 @@ python3 -m venv .venv
 # Executar testes
 .venv/bin/python -m pytest -v
 
-# Iniciar o navegador (requer token e sessão gráfica)
-export AI_BROWSER_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+# Iniciar o navegador (requer uma sessão gráfica)
 bash start.sh
 ```
+
+Na primeira execução, o aplicativo cria e armazena um token local automaticamente. `AI_BROWSER_API_TOKEN` só é necessário se você quiser migrar um token existente antes de criar a configuração.
 
 ## Estrutura de Arquivos
 

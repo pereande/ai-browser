@@ -40,7 +40,7 @@ dev = [
 ]
 
 [tool.setuptools]
-py-modules = ["main", "accessibility", "python_bridge"]
+py-modules = ["main", "accessibility", "python_bridge", "token_store"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

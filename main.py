@@ -9,8 +9,8 @@ import asyncio
 import hmac
 import json
 import logging
-import os
 import re
+import secrets
 import sys
 from pathlib import Path
 from typing import Any
@@ -19,15 +19,93 @@ from urllib.parse import urlsplit
 from aiohttp import web
 from PyQt6.QtCore import QUrl, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import QApplication, QMainWindow, QVBoxLayout, QWidget, QToolBar, QLineEdit
+from PyQt6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QGridLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QToolBar,
+    QVBoxLayout,
+    QWidget,
+)
 from PyQt6.QtWebEngineCore import QWebEnginePage
 from PyQt6.QtWebEngineWidgets import QWebEngineView
+from token_store import default_token_path, load_or_create_token, save_api_token
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 # Global browser window reference
 browser_window = None
+
+
+class SettingsDialog(QDialog):
+    """Manage the authenticated API token."""
+
+    def __init__(self, parent, server, token_path: Path):
+        super().__init__(parent)
+        self.server = server
+        self.token_path = token_path
+        self.setWindowTitle("AI-Browser settings")
+        self.setModal(True)
+        self.resize(480, 180)
+        self._setup_ui()
+
+    def _setup_ui(self):
+        layout = QGridLayout()
+        layout.addWidget(QLabel("Local API token:"), 0, 0, 1, 2)
+
+        self.token_input = QLineEdit(self.server.token)
+        self.token_input.setReadOnly(True)
+        self.token_input.setEchoMode(QLineEdit.EchoMode.Password)
+        layout.addWidget(self.token_input, 1, 0, 1, 2)
+
+        self.visibility_button = QPushButton("Show")
+        self.visibility_button.clicked.connect(self._toggle_token_visibility)
+        layout.addWidget(self.visibility_button, 2, 0)
+
+        copy_button = QPushButton("Copy")
+        copy_button.clicked.connect(self._copy_token)
+        layout.addWidget(copy_button, 2, 1)
+
+        generate_button = QPushButton("Generate new token")
+        generate_button.clicked.connect(self._generate_token)
+        layout.addWidget(generate_button, 3, 0, 1, 2)
+
+        self.setLayout(layout)
+
+    def _toggle_token_visibility(self):
+        if self.token_input.echoMode() == QLineEdit.EchoMode.Password:
+            self.token_input.setEchoMode(QLineEdit.EchoMode.Normal)
+            self.visibility_button.setText("Hide")
+        else:
+            self.token_input.setEchoMode(QLineEdit.EchoMode.Password)
+            self.visibility_button.setText("Show")
+
+    def _generate_token(self):
+        token = secrets.token_urlsafe(32)
+        try:
+            save_api_token(token, self.token_path)
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Token not saved", str(error))
+            return
+
+        self.server.update_token(token)
+        self.token_input.setText(token)
+        QMessageBox.information(
+            self,
+            "Token rotated",
+            "The new token is saved locally. The previous token is now invalid. "
+            "Copy it and update any API clients.",
+        )
+
+    def _copy_token(self):
+        QApplication.clipboard().setText(self.token_input.text())
+        QMessageBox.information(self, "Copied", "Token copied to the clipboard.")
 
 
 class BrowserWindow(QMainWindow):
@@ -65,10 +143,20 @@ class BrowserWindow(QMainWindow):
         self.page.loadStarted.connect(self._on_load_started)
         self.page.loadProgress.connect(self._on_load_progress)
 
+    def _open_settings(self):
+        dialog = SettingsDialog(self, self.api_server, self.token_path)
+        dialog.exec()
+
     def _create_toolbar(self):
         """Create navigation toolbar"""
         toolbar = QToolBar()
         self.addToolBar(toolbar)
+
+        # Settings action (cog icon)
+        settings_action = QAction("⚙️", self)
+        settings_action.setToolTip("Configurações")
+        settings_action.triggered.connect(self._open_settings)
+        toolbar.addAction(settings_action)
 
         # Back action
         back_action = QAction("←", self)
@@ -210,6 +298,15 @@ class AIAutomationServer:
 
         self.app = web.Application(middlewares=[require_token])
         self.setup_routes()
+
+    def update_token(self, token: str) -> None:
+        if (
+            not isinstance(token, str)
+            or len(token) < 32
+            or token != token.strip()
+        ):
+            raise ValueError("API token must contain at least 32 characters.")
+        self.token = token
 
     def setup_routes(self):
         """Setup HTTP routes"""
@@ -372,16 +469,15 @@ def run_browser():
     """Run the browser application"""
     global browser_window
 
-    token = os.environ.get("AI_BROWSER_API_TOKEN", "")
-    if len(token) < 32:
-        raise SystemExit(
-            "Set AI_BROWSER_API_TOKEN to a random secret of at least 32 characters."
-        )
+    token_path = default_token_path()
+    token = load_or_create_token(token_path)
 
     app = QApplication(sys.argv)
 
     browser_window = BrowserWindow()
     server = AIAutomationServer(browser_window, token=token)
+    browser_window.api_server = server
+    browser_window.token_path = token_path
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     runner = None

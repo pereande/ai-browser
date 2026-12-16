@@ -78,6 +78,52 @@ class TestAIAutomationServer:
 
         asyncio.run(run_test())
 
+    def test_api_token_rotation_invalidates_previous_token(self):
+        from main import AIAutomationServer
+
+        new_token = "n" * 40
+
+        async def run_test():
+            server = AIAutomationServer(MagicMock(), token=API_TOKEN)
+            async with TestClient(TestServer(server.app)) as client:
+                server.update_token(new_token)
+
+                old_response = await client.get(
+                    "/",
+                    headers={"Authorization": f"Bearer {API_TOKEN}"},
+                )
+                new_response = await client.get(
+                    "/",
+                    headers={"Authorization": f"Bearer {new_token}"},
+                )
+
+                assert old_response.status == 401
+                assert new_response.status == 200
+
+        asyncio.run(run_test())
+
+    def test_settings_rotation_persists_and_updates_server(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+        from main import AIAutomationServer, SettingsDialog
+
+        app = QApplication.instance() or QApplication([])
+        old_token = API_TOKEN
+        server = AIAutomationServer(MagicMock(), token=old_token)
+        token_path = tmp_path / "ai-browser" / "api-token"
+        dialog = SettingsDialog(None, server, token_path)
+
+        with patch.object(QMessageBox, "information"):
+            dialog._generate_token()
+
+        saved_token = token_path.read_text().strip()
+        assert saved_token == server.token
+        assert saved_token != old_token
+        assert len(saved_token) >= 32
+
+        dialog.close()
+        app.quit()
+
     def test_api_requires_strong_token_and_binds_to_loopback(self):
         from main import AIAutomationServer
 
