@@ -41,12 +41,11 @@ cat > "${SCRIPT_DIR}/ai-browser.spec" << 'SPECEOF'
 block_cipher = None
 
 a = Analysis(
-    ['run.py'],
+    ['main.py'],
     pathex=['/home/user/ai-browser'],
     binaries=[],
     datas=[
-        ('accessibility.py', '.'),
-        ('python_bridge.py', '.'),
+        ('ai_browser', 'ai_browser'),
     ],
     hiddenimports=[
         'PyQt6',
@@ -103,7 +102,7 @@ SPECEOF
 
 # Build
 echo "Gerando executável..."
-pyinstaller --noconfirm --name ai-browser run.py
+pyinstaller --noconfirm --name ai-browser main.py
 
 # Criar script de lançamento no sistema
 echo "Configurando integração com sistema..."

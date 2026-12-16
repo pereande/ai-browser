@@ -70,13 +70,13 @@ ai-browser
 
 ## Dependências Necessárias
 
-### PyQt5/Qt (via pip)
-- PyQt5
-- PyQtWebEngine
+### PyQt6/Qt (via pip)
+- PyQt6>=6.7.0
+- PyQt6-WebEngine>=6.7.0
 
-### Sistema (Mint/Ubuntu)
+### Sistema (Mint/Ubuntu) - Para testes GUI
 ```bash
-sudo apt-get install python3-pyqt5 python3-pyqt5-webengine
+sudo apt-get install qt6-base-dev qt6-webengine-dev
 ```
 
 ## Solução de Problemas
